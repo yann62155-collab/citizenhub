@@ -45,6 +45,7 @@ public class HubScreen extends Screen {
     private final OpenHubPayload data;
     private final List<ItemStack> icons = new ArrayList<>();
     private int selected = 0;
+    private int sectionScroll = 0;
     private double scroll = 0;
     private int contentHeight = 0;
 
@@ -59,14 +60,51 @@ public class HubScreen extends Screen {
 
     private final List<Hit> hits = new ArrayList<>();
 
-    public HubScreen(OpenHubPayload data) {
-        super(Component.literal(data.titre()));
-        this.data = data;
+    public HubScreen(OpenHubPayload received) {
+        super(Component.literal(received.titre()));
+        this.data = withClientCommands(received);
         for (OpenHubPayload.Section s : data.sections()) {
             ResourceLocation id = ResourceLocation.tryParse(s.icone());
             ItemStack stack = id == null ? ItemStack.EMPTY : new ItemStack(BuiltInRegistries.ITEM.get(id));
             icons.add(stack.isEmpty() ? new ItemStack(Items.PAPER) : stack);
         }
+    }
+
+    /**
+     * Les commandes "côté joueur" (ex. /interface de Citizen Interface) n'existent que sur le PC du joueur :
+     * on ne garde que celles que ce PC connaît vraiment.
+     */
+    private static OpenHubPayload withClientCommands(OpenHubPayload p) {
+        List<OpenHubPayload.Section> out = new ArrayList<>();
+        for (OpenHubPayload.Section s : p.sections()) {
+            List<OpenHubPayload.Entry> entries = new ArrayList<>();
+            boolean hadClient = false;
+            for (OpenHubPayload.Entry e : s.entrees()) {
+                if (e.client()) {
+                    hadClient = true;
+                    if (!clientCommandExists(e.commande())) continue;
+                }
+                entries.add(e);
+            }
+            if (entries.isEmpty() && hadClient && s.entrees().stream().allMatch(OpenHubPayload.Entry::client)) continue;
+            out.add(new OpenHubPayload.Section(s.nom(), s.icone(), s.description(), s.admin(), entries));
+        }
+        return new OpenHubPayload(p.titre(), out);
+    }
+
+    private static boolean clientCommandExists(String cmd) {
+        try {
+            String root = cmd.trim().split(" ")[0];
+            var dispatcher = net.neoforged.neoforge.client.ClientCommandHandler.getDispatcher();
+            return dispatcher != null && dispatcher.getRoot().getChild(root) != null;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Nombre de sections visibles dans la colonne de gauche. */
+    private int visibleRows() {
+        return Math.max(1, (innerB - 12 - listTop) / ROW_H);
     }
 
     @Override
@@ -140,19 +178,25 @@ public class HubScreen extends Screen {
     }
 
     private void drawSections(GuiGraphics g, int mouseX, int mouseY) {
+        int rows = visibleRows();
+        int n = data.sections().size();
+        sectionScroll = Mth.clamp(sectionScroll, 0, Math.max(0, n - rows));
         int y = listTop;
-        for (int i = 0; i < data.sections().size(); i++) {
-            if (y + ROW_H > innerB - 12) break;
+        for (int i = sectionScroll; i < n && i < sectionScroll + rows; i++) {
             OpenHubPayload.Section s = data.sections().get(i);
             boolean hover = mouseX >= innerX && mouseX < innerX + leftW && mouseY >= y && mouseY < y + ROW_H;
             if (i == selected) g.fill(innerX - 2, y, innerX + leftW, y + ROW_H, SELECTED);
             else if (hover) g.fill(innerX - 2, y, innerX + leftW, y + ROW_H, HOVER);
 
             g.renderItem(icons.get(i), innerX, y + 2);
-            String name = fit(s.nom(), leftW - 22, false);
+            String name = fit(s.nom(), leftW - (n > rows ? 30 : 22), false);
             g.drawString(font, name, innerX + 19, y + 6, i == selected ? RED : INK, false);
             y += ROW_H;
         }
+        // Flèches dorées : il reste des sections au-dessus / en dessous (molette pour défiler)
+        int ax = innerX + leftW - 8;
+        if (sectionScroll > 0) g.drawString(font, "▲", ax, listTop + 1, GOLD, false);
+        if (sectionScroll + rows < n) g.drawString(font, "▼", ax, listTop + Math.min(rows, n) * ROW_H - 9, GOLD, false);
     }
 
     private void drawEntries(GuiGraphics g, int mouseX, int mouseY) {
@@ -271,8 +315,8 @@ public class HubScreen extends Screen {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0) {
             int y = listTop;
-            for (int i = 0; i < data.sections().size(); i++) {
-                if (y + ROW_H > innerB - 12) break;
+            int rows = visibleRows();
+            for (int i = sectionScroll; i < data.sections().size() && i < sectionScroll + rows; i++) {
                 if (mouseX >= innerX && mouseX < innerX + leftW && mouseY >= y && mouseY < y + ROW_H) {
                     if (i != selected) {
                         selected = i;
@@ -300,6 +344,16 @@ public class HubScreen extends Screen {
             String cmd = e.commande();
             if (!cmd.endsWith(" ")) cmd = cmd + " ";
             minecraft.setScreen(new ChatScreen("/" + cmd));
+        } else if (e.client()) {
+            // Commande du mod installé sur ce PC (ex. /interface medieval)
+            onClose();
+            String cmd = e.commande().trim();
+            boolean done = false;
+            try {
+                done = net.neoforged.neoforge.client.ClientCommandHandler.runCommand(cmd);
+            } catch (Throwable ignored) {
+            }
+            if (!done && minecraft.player != null) minecraft.player.connection.sendCommand(cmd);
         } else {
             PacketDistributor.sendToServer(new RunEntryPayload(e.s(), e.e()));
             onClose();
@@ -308,6 +362,11 @@ public class HubScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (mouseX < innerX + leftW) { // colonne des sections
+            int max = Math.max(0, data.sections().size() - visibleRows());
+            sectionScroll = Mth.clamp(sectionScroll - (int) Math.signum(scrollY), 0, max);
+            return true;
+        }
         int visible = (innerB - 12) - listTop;
         int max = Math.max(0, contentHeight - visible);
         scroll = Mth.clamp(scroll - scrollY * 14, 0, max);

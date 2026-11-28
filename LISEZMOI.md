@@ -5,7 +5,7 @@ NeoForge 21.1.215 · Minecraft 1.21.1 · Java 21 · mod ID `citizenhub`
 ## Compiler
 GitHub compile tout seul à chaque envoi : le .jar est dans **Releases** du dépôt.
 Sur PC : `gradlew build`.
-JAR : `build/libs/citizenhub-1.0.0.jar` → à mettre côté serveur ET joueurs (via Citizen Updater).
+JAR : `build/libs/citizenhub-1.3.0.jar` → à mettre côté serveur ET joueurs (via Citizen Updater).
 
 ## Ce que fait le mod
 - `/citizen` ouvre un parchemin : sections à gauche (Économie, Hibou postal, Recettes, Chasse…), commandes à droite.
@@ -16,6 +16,15 @@ JAR : `build/libs/citizenhub-1.0.0.jar` → à mettre côté serveur ET joueurs 
 - Le parchemin est rangé dès que le menu se ferme (Échap, E, autre menu, déconnexion, mort, changement de dimension).
 - Message de bienvenue à chaque connexion avec un bouton cliquable [Ouvrir le parchemin].
 - `/citizen reload` (op) : recharge la config sans redémarrer.
+- **Tous les mods Citizen** ont leur section (économie, hibou, guildes, factions, mancie, santé, métiers, mondes,
+  vote, voix, boutique, affiches, interface, tickets, admin, noms/aura/Tab/starter, tailleur, inventaires, chunks,
+  constructions, statues, Discord, Bedrock, logs…). Les commandes ont été relevées dans le code de chaque mod.
+- **Découverte automatique** : un mod Citizen installé dont les commandes ne sont pas dans le fichier obtient
+  quand même sa section (« ajoutées automatiquement »). Un futur mod apparaît donc tout seul dans /citizen.
+- **Danses** : section Danses, ou `/citizen danse <gigue|ronde|reverence|dragon|victoire|barde|applaudir>`
+  (raccourci `/danse …`). Le personnage danse, visible par tous les joueurs qui ont le mod ; la caméra passe en
+  vue de dos pendant la danse. **Pour arrêter : avancer** (ou bouger, sauter, s'accroupir). `/citizen danse stop` marche aussi.
+- La colonne des sections défile à la molette quand il y en a beaucoup.
 - Joueurs console (Citizen Bedrock) : `/citizen` s'ouvre en menu Xbox natif (sections → commandes).
 - Joueurs PC sans le mod : `/citizen` affiche une liste cliquable dans le chat. Le mod n'empêche personne de se connecter.
 
@@ -25,6 +34,13 @@ Créé au premier démarrage du serveur.
 - `sections[]` : `nom`, `icone` (ex. `minecraft:feather`), `mod` (mod ID : la section s'affiche si le mod est installé),
   `description`, `admin`, `entrees[]`
 - `entrees[]` : `nom`, `commande` (sans `/`), `mode` (`executer` ou `suggerer`), `admin`, `description`
+
+- Mode `client` : commande d'un mod installé seulement sur le PC du joueur (ex. `/interface`).
+- `decouverteAuto` (true/false), `modsCitizen` (mods à inclure en plus de ceux en `citizen…`),
+  `commandesMasquees` (commandes à ne pas ajouter automatiquement).
+- **Mise à jour** : quand Citizen Hub ajoute des nouveautés, elles sont ajoutées à ton fichier existant
+  (copie de l'ancien dans `citizen_hub.json.bak`). Tes propres sections et modifications sont gardées.
+  Une commande « executer » qui demande des arguments est automatiquement proposée « à compléter » (✎).
 
 **Détection automatique** : une entrée n'apparaît que si sa commande existe réellement sur le serveur ET que le
 joueur a le droit de l'utiliser. Les entrées des mods pas installés ou des commandes mal nommées sont donc

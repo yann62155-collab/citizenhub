@@ -11,7 +11,9 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 public final class HubServerEvents {
@@ -22,6 +24,13 @@ public final class HubServerEvents {
         HubConfig.load();
     }
 
+    /** Toutes les commandes sont enregistrées : on prépare la découverte automatique (et on l'écrit dans la console). */
+    @SubscribeEvent
+    public static void onServerStarted(ServerStartedEvent event) {
+        CommandDiscovery.invalidate();
+        CommandDiscovery.sections(event.getServer());
+    }
+
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("citizen")
@@ -30,10 +39,12 @@ public final class HubServerEvents {
                     HubServer.open(player);
                     return 1;
                 })
+                .then(DanceServer.command("danse"))
                 .then(Commands.literal("reload")
                         .requires(s -> s.hasPermission(2))
                         .executes(ctx -> {
                             String err = HubConfig.load();
+                            CommandDiscovery.invalidate();
                             if (err == null) {
                                 ctx.getSource().sendSuccess(() -> Component.literal("Parchemin Citizen rechargé ("
                                         + HubConfig.get().sections.size() + " sections).").withStyle(ChatFormatting.GOLD), true);
@@ -42,6 +53,14 @@ public final class HubServerEvents {
                             ctx.getSource().sendFailure(Component.literal("Erreur dans citizen_hub.json : " + err));
                             return 0;
                         })));
+        // Raccourci : /danse gigue, /danse stop…
+        event.getDispatcher().register(DanceServer.command("danse"));
+        CommandDiscovery.invalidate();
+    }
+
+    @SubscribeEvent
+    public static void onPlayerTick(PlayerTickEvent.Post event) {
+        if (event.getEntity() instanceof ServerPlayer sp) DanceServer.tick(sp);
     }
 
     /** Un joueur qui arrive à portée voit directement si l'autre est en train de lire. */
@@ -51,6 +70,9 @@ public final class HubServerEvents {
                 && event.getEntity() instanceof ServerPlayer watcher
                 && HubServer.isReading(target) && HubServer.modded(watcher)) {
             PacketDistributor.sendToPlayer(watcher, new ReadingStatePayload(target.getId(), true));
+        }
+        if (event.getTarget() instanceof ServerPlayer target && event.getEntity() instanceof ServerPlayer watcher) {
+            DanceServer.sendTo(watcher, target);
         }
     }
 
@@ -77,16 +99,24 @@ public final class HubServerEvents {
         if (event.getEntity() instanceof ServerPlayer sp) {
             HubServer.stopReading(sp);
             HubServer.forget(sp.getUUID());
+            DanceServer.stop(sp, false);
+            DanceServer.forget(sp.getUUID());
         }
     }
 
     @SubscribeEvent
     public static void onDeath(LivingDeathEvent event) {
-        if (event.getEntity() instanceof ServerPlayer sp) HubServer.stopReading(sp);
+        if (event.getEntity() instanceof ServerPlayer sp) {
+            HubServer.stopReading(sp);
+            DanceServer.stop(sp, false);
+        }
     }
 
     @SubscribeEvent
     public static void onChangeDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-        if (event.getEntity() instanceof ServerPlayer sp) HubServer.stopReading(sp);
+        if (event.getEntity() instanceof ServerPlayer sp) {
+            HubServer.stopReading(sp);
+            DanceServer.stop(sp, false);
+        }
     }
 }

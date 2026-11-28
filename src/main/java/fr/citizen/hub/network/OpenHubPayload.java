@@ -16,7 +16,7 @@ public record OpenHubPayload(String titre, List<Section> sections) implements Cu
 
     /** s / e = index dans la config serveur, renvoyés tels quels quand le joueur clique. */
     public record Entry(int s, int e, String nom, String description, String commande,
-                        boolean suggerer, boolean admin) {}
+                        boolean suggerer, boolean admin, boolean client) {}
 
     public static final Type<OpenHubPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(CitizenHub.MODID, "open_hub"));
@@ -41,6 +41,7 @@ public record OpenHubPayload(String titre, List<Section> sections) implements Cu
                 buf.writeUtf(e.commande);
                 buf.writeBoolean(e.suggerer);
                 buf.writeBoolean(e.admin);
+                buf.writeBoolean(e.client);
             }
         }
     }
@@ -58,7 +59,7 @@ public record OpenHubPayload(String titre, List<Section> sections) implements Cu
             List<Entry> entrees = new ArrayList<>(m);
             for (int j = 0; j < m; j++) {
                 entrees.add(new Entry(buf.readVarInt(), buf.readVarInt(), buf.readUtf(), buf.readUtf(),
-                        buf.readUtf(), buf.readBoolean(), buf.readBoolean()));
+                        buf.readUtf(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean()));
             }
             sections.add(new Section(nom, icone, desc, admin, entrees));
         }

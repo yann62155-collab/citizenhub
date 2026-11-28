@@ -35,26 +35,49 @@ public final class HubServer {
 
     // ------------------------------------------------------------------ ouverture / fermeture
 
+    /** Sections du fichier citizen_hub.json + sections découvertes automatiquement (mods Citizen non listés). */
+    static List<HubConfig.Section> allSections(net.minecraft.server.MinecraftServer server) {
+        List<HubConfig.Section> auto = CommandDiscovery.sections(server);
+        List<HubConfig.Section> cfg = HubConfig.get().sections;
+        if (auto.isEmpty()) return cfg;
+        List<HubConfig.Section> all = new ArrayList<>(cfg.size() + auto.size());
+        // Les sections auto se placent avant les sections réservées au staff du fichier.
+        int at = cfg.size();
+        for (int i = 0; i < cfg.size(); i++) if (cfg.get(i).admin) { at = i; break; }
+        all.addAll(cfg.subList(0, at));
+        all.addAll(auto);
+        all.addAll(cfg.subList(at, cfg.size()));
+        return all;
+    }
+
+    /** Comment une entrée est proposée au joueur. */
+    enum Use { HIDDEN, RUN, SUGGEST, CLIENT }
+
     /** Sections et entrées visibles pour ce joueur (commandes existantes + droits vérifiés). */
-    static List<OpenHubPayload.Section> visibleSections(ServerPlayer player) {
+    static List<OpenHubPayload.Section> visibleSections(ServerPlayer player, boolean modded) {
         HubConfig.Data cfg = HubConfig.get();
         CommandSourceStack src = player.createCommandSourceStack();
         boolean isAdmin = src.hasPermission(cfg.niveauAdmin);
+        List<HubConfig.Section> all = allSections(player.server);
 
         List<OpenHubPayload.Section> sections = new ArrayList<>();
-        for (int si = 0; si < cfg.sections.size(); si++) {
-            HubConfig.Section s = cfg.sections.get(si);
+        for (int si = 0; si < all.size(); si++) {
+            HubConfig.Section s = all.get(si);
             if (s.admin && !isAdmin) continue;
 
             List<OpenHubPayload.Entry> entries = new ArrayList<>();
             for (int ei = 0; ei < s.entrees.size(); ei++) {
                 HubConfig.Entree e = s.entrees.get(ei);
-                if (!canUse(src, e, isAdmin)) continue;
-                entries.add(new OpenHubPayload.Entry(si, ei, e.nom, e.description, e.commande, e.suggerer(), e.admin));
+                Use use = use(src, e, isAdmin);
+                if (use == Use.HIDDEN || (use == Use.CLIENT && !modded)) continue;
+                String cmd = e.commande;
+                if (use == Use.SUGGEST && !cmd.endsWith(" ")) cmd = cmd + " ";
+                entries.add(new OpenHubPayload.Entry(si, ei, e.nom, e.description, cmd,
+                        use == Use.SUGGEST, e.admin, use == Use.CLIENT));
             }
 
             boolean modPresent = !s.mod.isBlank() && ModList.get().isLoaded(s.mod);
-            if (entries.isEmpty() && !modPresent) continue; // rien d'utile à montrer
+            if (entries.isEmpty() && (!modPresent || s.description.isBlank())) continue; // rien d'utile à montrer
             sections.add(new OpenHubPayload.Section(s.nom, s.icone, s.description, s.admin, entries));
         }
         return sections;
@@ -67,13 +90,14 @@ public final class HubServer {
 
     public static void open(ServerPlayer player) {
         HubConfig.Data cfg = HubConfig.get();
-        List<OpenHubPayload.Section> sections = visibleSections(player);
+        boolean modded = modded(player);
+        List<OpenHubPayload.Section> sections = visibleSections(player, modded);
 
         // Joueur console : menu Bedrock natif
         if (Bedrock.isBedrock(player) && openBedrock(player, cfg.titre, sections)) return;
 
         // Joueur PC sans le mod : liste cliquable dans le chat
-        if (!modded(player)) {
+        if (!modded) {
             openChat(player, cfg.titre, sections);
             return;
         }
@@ -179,15 +203,17 @@ public final class HubServer {
 
     public static void runEntry(ServerPlayer player, int section, int entry) {
         HubConfig.Data cfg = HubConfig.get();
-        if (section < 0 || section >= cfg.sections.size()) return;
-        HubConfig.Section s = cfg.sections.get(section);
+        List<HubConfig.Section> all = allSections(player.server);
+        if (section < 0 || section >= all.size()) return;
+        HubConfig.Section s = all.get(section);
         if (entry < 0 || entry >= s.entrees.size()) return;
         HubConfig.Entree e = s.entrees.get(entry);
-        if (e.suggerer()) return; // les suggestions sont gérées côté client (chat pré-rempli)
 
         CommandSourceStack src = player.createCommandSourceStack();
         boolean isAdmin = src.hasPermission(cfg.niveauAdmin);
-        if ((s.admin && !isAdmin) || !canUse(src, e, isAdmin)) {
+        Use use = (s.admin && !isAdmin) ? Use.HIDDEN : use(src, e, isAdmin);
+        if (use == Use.SUGGEST || use == Use.CLIENT) return; // gérées côté client (chat pré-rempli / commande locale)
+        if (use != Use.RUN) {
             player.sendSystemMessage(Component.literal("Ce feuillet du parchemin t'est interdit.")
                     .withStyle(ChatFormatting.DARK_RED));
             return;
@@ -197,23 +223,27 @@ public final class HubServer {
     }
 
     /**
-     * Une entrée n'est affichée que si sa commande existe vraiment sur ce serveur
-     * et que le joueur a le droit de l'utiliser (on interroge Brigadier directement).
+     * Une entrée n'est affichée que si sa commande existe vraiment sur ce serveur et que le joueur
+     * a le droit de l'utiliser (on interroge Brigadier directement). Une commande "executer" qui
+     * demande encore des arguments est proposée à compléter dans le chat.
      */
-    static boolean canUse(CommandSourceStack src, HubConfig.Entree e, boolean isAdmin) {
-        if (e.admin && !isAdmin) return false;
+    static Use use(CommandSourceStack src, HubConfig.Entree e, boolean isAdmin) {
+        if (e.admin && !isAdmin) return Use.HIDDEN;
         String cmd = e.commande.trim();
-        if (cmd.isEmpty()) return false;
+        if (cmd.isEmpty()) return Use.HIDDEN;
+        if (e.client()) return Use.CLIENT; // commande du mod côté joueur : vérifiée sur son PC
         try {
             CommandDispatcher<CommandSourceStack> dispatcher = src.getServer().getCommands().getDispatcher();
             ParseResults<CommandSourceStack> parse = dispatcher.parse(cmd, src);
-            if (parse.getReader().canRead()) return false;             // partie non reconnue / interdite
+            if (parse.getReader().canRead()) return Use.HIDDEN;          // partie non reconnue / interdite
             CommandContextBuilder<CommandSourceStack> ctx = parse.getContext();
-            if (ctx.getNodes().isEmpty()) return false;
-            if (e.suggerer()) return true;                              // le joueur complétera les arguments
-            return ctx.getLastChild().getCommand() != null;              // commande exécutable telle quelle
+            if (ctx.getNodes().isEmpty()) return Use.HIDDEN;
+            if (e.suggerer()) return Use.SUGGEST;                         // le joueur complétera les arguments
+            CommandContextBuilder<CommandSourceStack> last = ctx.getLastChild();
+            if (last.getCommand() != null) return Use.RUN;                // commande exécutable telle quelle
+            return Use.SUGGEST;                                           // il manque des arguments
         } catch (Exception ex) {
-            return false;
+            return Use.HIDDEN;
         }
     }
 }
