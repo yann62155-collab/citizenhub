@@ -4,12 +4,15 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="citizenhub"
-version="1.2.0"
+version="1.3.0"
 displayName="Citizen Hub"
 authors="Ishawakiii"
 description='''
-Commande /citizen : un parchemin qui regroupe tous les menus et commandes des mods Citizen.
+Commande /citizen : un parchemin qui regroupe tous les menus et commandes des mods Citizen, et les danses du royaume.
 '''
+
+[[mixins]]
+config="citizenhub.mixins.json"
 
 [[dependencies.citizenhub]]
     modId="neoforge"

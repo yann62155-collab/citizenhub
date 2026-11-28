@@ -11,7 +11,7 @@ public final class HubNetwork {
     public static void register(RegisterPayloadHandlersEvent event) {
         // Optionnel : les joueurs sans le mod (console via Citizen Bedrock, Java vanilla) peuvent quand même
         // se connecter ; ils reçoivent /citizen sous forme de menu Bedrock ou de liste cliquable dans le chat.
-        PayloadRegistrar r = event.registrar("1").optional();
+        PayloadRegistrar r = event.registrar("2").optional();
 
         // Les handlers client passent par des lambdas : la classe client n'est chargée
         // que si le paquet est reçu, donc jamais sur le serveur dédié.
@@ -20,6 +20,12 @@ public final class HubNetwork {
         r.playToClient(ReadingStatePayload.TYPE, ReadingStatePayload.CODEC,
                 (p, ctx) -> fr.citizen.hub.client.ClientHooks.readingState(p));
 
+        r.playToClient(DanceStatePayload.TYPE, DanceStatePayload.CODEC,
+                (p, ctx) -> fr.citizen.hub.client.DanceClient.state(p));
+
+        r.playToServer(StopDancePayload.TYPE, StopDancePayload.CODEC, (p, ctx) -> {
+            if (ctx.player() instanceof ServerPlayer sp) fr.citizen.hub.server.DanceServer.stop(sp, true);
+        });
         r.playToServer(RunEntryPayload.TYPE, RunEntryPayload.CODEC, (p, ctx) -> {
             if (ctx.player() instanceof ServerPlayer sp) HubServer.runEntry(sp, p.section(), p.entry());
         });
