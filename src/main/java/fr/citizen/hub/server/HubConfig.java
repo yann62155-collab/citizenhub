@@ -28,7 +28,7 @@ public final class HubConfig {
     private HubConfig() {}
 
     /** À augmenter à chaque fois que les valeurs par défaut changent. */
-    public static final int VERSION_DEFAUTS = 3;
+    public static final int VERSION_DEFAUTS = 4;
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private static Data data = defaults();
@@ -300,6 +300,18 @@ public final class HubConfig {
                 sugAdmin("Retirer tous les sorts", "mancie vider ", "Ajoute le joueur."),
                 sugAdmin("Voir les sorts d'un joueur", "mancie voir ", "Ajoute le joueur."),
                 exeAdmin("Liste des sorts", "mancie liste", "Tous les sorts existants.")));
+        l.add(new Section("Compétences", "minecraft:experience_bottle", "citizencompetences", false,
+                "Gagne des points en récoltant, minant, chassant, pêchant ou en accomplissant des missions, puis améliore ta Vie, ta Force, ton Mana, ton Endurance ou ta Vitesse… ou tente ta Chance. Raccourci : touche K.",
+                exe("Mes compétences", "competences", "Ouvre le parchemin des compétences (touche K)."),
+                exe("Tenter ma chance", "competences chance", "Améliore au hasard une compétence (coût fixé par le staff)."),
+                sug("Améliorer une compétence", "competences ameliorer ", "vie, force, mana, endurance ou vitesse."),
+                exeAdmin("Site des compétences", "competences admin site", "Lien du site d'administration (port 30024)."),
+                sugAdmin("Donner des points", "competences admin donner ", "Ajoute le joueur puis le nombre de points."),
+                sugAdmin("Retirer des points", "competences admin retirer ", "Ajoute le joueur puis le nombre de points."),
+                sugAdmin("Valider une mission", "competences admin mission ", "Ajoute le joueur puis l'identifiant de la mission."),
+                sugAdmin("Voir un joueur", "competences admin voir ", "Ajoute le joueur."),
+                sugAdmin("Remettre à zéro", "competences admin reset ", "Ajoute le joueur (points rendus)."),
+                exeAdmin("Recharger", "competences admin recharger", "Relit competences.json.")));
         l.add(new Section("Santé", "minecraft:red_dye", "citizenmedical", false,
                 "Blessures, saignements, bandages et boiterie. Les médecins de l'hôpital examinent avec Alt + clic droit.",
                 exe("Mon état de santé", "medical", "Tes blessures en cours."),
