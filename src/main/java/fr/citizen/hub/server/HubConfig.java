@@ -28,7 +28,7 @@ public final class HubConfig {
     private HubConfig() {}
 
     /** À augmenter à chaque fois que les valeurs par défaut changent. */
-    public static final int VERSION_DEFAUTS = 4;
+    public static final int VERSION_DEFAUTS = 5;
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private static Data data = defaults();
@@ -105,6 +105,11 @@ public final class HubConfig {
                 continue;
             }
             if (mine.mod.isBlank()) mine.mod = ds.mod;
+            if (mine.mod.equals("citizencompetences")) {
+                // La touche des compétences est passée de K à O.
+                mine.description = mine.description.replace("touche K.", "touche O (missions, points et améliorations).");
+                for (Entree e : mine.entrees) e.description = e.description.replace("touche K", "touche O");
+            }
             if (mine.description.isBlank()) mine.description = ds.description;
             for (Entree de : ds.entrees) {
                 boolean exists = mine.entrees.stream().anyMatch(e -> norm(e.commande).equals(norm(de.commande)));
@@ -301,8 +306,9 @@ public final class HubConfig {
                 sugAdmin("Voir les sorts d'un joueur", "mancie voir ", "Ajoute le joueur."),
                 exeAdmin("Liste des sorts", "mancie liste", "Tous les sorts existants.")));
         l.add(new Section("Compétences", "minecraft:experience_bottle", "citizencompetences", false,
-                "Gagne des points en récoltant, minant, chassant, pêchant ou en accomplissant des missions, puis améliore ta Vie, ta Force, ton Mana, ton Endurance ou ta Vitesse… ou tente ta Chance. Raccourci : touche K.",
-                exe("Mes compétences", "competences", "Ouvre le parchemin des compétences (touche K)."),
+                "Gagne des points en récoltant, minant, chassant, pêchant ou en accomplissant des missions, puis améliore ta Vie, ta Force, ton Mana, ton Endurance ou ta Vitesse… ou tente ta Chance. Raccourci : touche O (missions, points et améliorations).",
+                exe("Mes compétences", "competences", "Points, améliorations, missions et progression (touche O)."),
+                exe("Mes missions", "competences missions", "Liste des missions du royaume."),
                 exe("Tenter ma chance", "competences chance", "Améliore au hasard une compétence (coût fixé par le staff)."),
                 sug("Améliorer une compétence", "competences ameliorer ", "vie, force, mana, endurance ou vitesse."),
                 exeAdmin("Site des compétences", "competences admin site", "Lien du site d'administration (port 30024)."),
