@@ -22,7 +22,7 @@ JAR : `build/libs/citizenhub-1.3.0.jar` → à mettre côté serveur ET joueurs 
 - **Découverte automatique** : un mod Citizen installé dont les commandes ne sont pas dans le fichier obtient
   quand même sa section (« ajoutées automatiquement »). Un futur mod apparaît donc tout seul dans /citizen.
 - **Danses** : section Danses, ou `/citizen danse <gigue|ronde|reverence|dragon|victoire|barde|applaudir>`
-  (raccourci `/danse …`). Le personnage danse, visible par tous les joueurs qui ont le mod ; la caméra passe en
+  (raccourci `/danse …`). Touche **C** : ouvre le parchemin (modifiable dans Options > Commandes). Le personnage danse, visible par tous les joueurs qui ont le mod ; la caméra passe en
   vue de dos pendant la danse. **Pour arrêter : avancer** (ou bouger, sauter, s'accroupir). `/citizen danse stop` marche aussi.
 - La colonne des sections défile à la molette quand il y en a beaucoup.
 - Joueurs console (Citizen Bedrock) : `/citizen` s'ouvre en menu Xbox natif (sections → commandes).
