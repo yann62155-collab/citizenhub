@@ -1,3 +1,5 @@
 {
-  "item.citizenhub.parchemin_citizen": "Citizen Scroll"
+  "item.citizenhub.parchemin_citizen": "Citizen Scroll",
+  "key.citizenhub.open": "Open the Citizen scroll",
+  "key.categories.citizenhub": "Citizen"
 }
