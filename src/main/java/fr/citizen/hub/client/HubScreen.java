@@ -1,5 +1,6 @@
 package fr.citizen.hub.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import fr.citizen.hub.CitizenHub;
 import fr.citizen.hub.network.CloseHubPayload;
 import fr.citizen.hub.network.OpenHubPayload;
@@ -18,47 +19,50 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/** Le parchemin /citizen : sections à gauche, commandes à droite. */
+/**
+ * Le hub Citizen (touche H ou /citizen), au style du design system « Citizen HUD » (composant MenuCitizen) :
+ * un parchemin à rouleaux. Accueil = une tuile par mod (Économie, Hibou, Guildes, Craft, Factions,
+ * Compétences…) ; un clic ouvre la page du mod avec ses actions ; « ← Retour » ou Échap revient à l'accueil.
+ */
 public class HubScreen extends Screen {
-    private static final ResourceLocation BG =
-            ResourceLocation.fromNamespaceAndPath(CitizenHub.MODID, "textures/gui/parchemin.png");
+    // Textures du design system (9-slice), embarquées dans citizenhub
+    private static final ResourceLocation PARCHEMIN = sprite("parchemin");
+    private static final ResourceLocation ROULEAU = sprite("rouleau");
+    private static final ResourceLocation BOUTON = sprite("bouton");
+    private static final ResourceLocation BOUTON_SURVOL = sprite("bouton_survol");
+    private static final ResourceLocation CASE = sprite("case_parchemin");
 
-    // Palette Citizen : encre brune, rouge sombre, or ancien
-    private static final int INK = 0xFF3B2A1A;
-    private static final int INK_LIGHT = 0xFF6B5A44;
-    private static final int RED = 0xFF7A1A12;
-    private static final int GOLD = 0xFFB08D3C;
-    private static final int HOVER = 0x307A1A12;
-    private static final int SELECTED = 0x457A1A12;
+    // Couleurs du design system
+    private static final int ENCRE_900 = 0xFF2B1D12, ENCRE_600 = 0xFF5C4530;
+    private static final int PARCHEMIN_200 = 0xFFE3D0A2, PARCHEMIN_400 = 0xFFC4A46C;
+    private static final int OR_700 = 0xFF8A6A24, OR_300 = 0xFFECD38E;
+    private static final int ROUGE_800 = 0xFF5E1414;
+    private static final int TEXTE_CLAIR = 0xFFF3EAD3;
 
-    private static final int ROLL = 22;   // hauteur des rouleaux dans la texture (sur 256)
-    private static final int BORDER_X = 24;  // bordure dorée intérieure dans la texture (x, sur 256)
-    private static final int BORDER_Y = 10;  // idem, distance depuis le rouleau (y, dans le corps de 212 px)
-    private static final int PAD = 6;        // marge de texte à l'intérieur de la bordure
-    private static final int SCROLLBAR = 6;  // place réservée à la barre de défilement
-    private static final int ROW_H = 20;
+    private static final int COLS = 4, TUILE_H = 42, ECART = 6;
 
     private final OpenHubPayload data;
     private final List<ItemStack> icons = new ArrayList<>();
-    private int selected = 0;
-    private int sectionScroll = 0;
+    /** -1 = accueil (tuiles), sinon index de la section ouverte. */
+    private int page = -1;
     private double scroll = 0;
     private int contentHeight = 0;
 
     // Géométrie calculée dans init()
-    private int px, py, pw, ph, rollH;
-    private int innerX, innerY, innerR, innerB;
-    private int rightX, rightR, listTop, leftW;
+    private int px, py, pw, ph;
+    private int innerX, innerY, innerR, innerB, bodyTop, bodyBottom;
 
-    private record Hit(int x, int y, int w, int h, OpenHubPayload.Entry entry) {
+    private record Zone(int x, int y, int w, int h, int section, OpenHubPayload.Entry entry) {
         boolean contains(double mx, double my) { return mx >= x && mx < x + w && my >= y && my < y + h; }
     }
 
-    private final List<Hit> hits = new ArrayList<>();
+    private final List<Zone> zones = new ArrayList<>();
+    private Zone retour;
 
     public HubScreen(OpenHubPayload received) {
         super(Component.literal(received.titre()));
@@ -68,6 +72,10 @@ public class HubScreen extends Screen {
             ItemStack stack = id == null ? ItemStack.EMPTY : new ItemStack(BuiltInRegistries.ITEM.get(id));
             icons.add(stack.isEmpty() ? new ItemStack(Items.PAPER) : stack);
         }
+    }
+
+    private static ResourceLocation sprite(String nom) {
+        return ResourceLocation.fromNamespaceAndPath(CitizenHub.MODID, "hud/" + nom);
     }
 
     /**
@@ -102,31 +110,18 @@ public class HubScreen extends Screen {
         }
     }
 
-    /** Nombre de sections visibles dans la colonne de gauche. */
-    private int visibleRows() {
-        return Math.max(1, (innerB - 12 - listTop) / ROW_H);
-    }
-
     @Override
     protected void init() {
-        pw = Math.min(width - 16, 420);
-        ph = Math.min(height - 12, 260);
+        pw = Math.min(width - 16, 340);
+        ph = Math.min(height - 16, 250);
         px = (width - pw) / 2;
         py = (height - ph) / 2;
-        rollH = Math.max(14, Math.round(ph * ROLL / 256f * 1.0f));
-        rollH = Math.min(rollH, 22);
-
-        // Les marges suivent la bordure dorée de la texture, quelle que soit la taille du parchemin.
-        float sx = pw / 256f;
-        float sy = (ph - 2 * rollH) / (float) (256 - 2 * ROLL);
-        innerX = px + Math.round(BORDER_X * sx) + PAD;
-        innerR = px + pw - Math.round(BORDER_X * sx) - PAD;
-        innerY = py + rollH + Math.round(BORDER_Y * sy) + PAD;
-        innerB = py + ph - rollH - Math.round(BORDER_Y * sy) - PAD;
-        listTop = innerY + 18;
-        leftW = Math.max(70, Math.min(112, (innerR - innerX) / 3));
-        rightX = innerX + leftW + 10;
-        rightR = innerR - SCROLLBAR;
+        innerX = px + 12;
+        innerR = px + pw - 12;
+        innerY = py + 10;
+        innerB = py + ph - 10;
+        bodyTop = innerY + 20;
+        bodyBottom = innerB - 14;
         scroll = 0;
     }
 
@@ -140,159 +135,174 @@ public class HubScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick); // fond flouté vanilla
-        drawParchment(g);
+        RenderSystem.enableBlend();
+        g.blitSprite(PARCHEMIN, px, py, pw, ph);
+        g.blitSprite(ROULEAU, px - 3, py - 3, pw + 6, 6);
+        g.blitSprite(ROULEAU, px - 3, py + ph - 3, pw + 6, 6);
 
-        // Titre + filet doré
-        int cx = px + pw / 2;
-        String titleTxt = fit(data.titre(), innerR - innerX, true);
-        Component title = Component.literal(titleTxt).withStyle(ChatFormatting.BOLD);
-        int tw = font.width(title);
-        g.drawString(font, title, cx - tw / 2, innerY, RED, false);
-        g.fill(Math.max(innerX, cx - tw / 2 - 18), innerY + 11, Math.min(innerR, cx + tw / 2 + 18), innerY + 12, GOLD);
-        g.fill(cx - 2, innerY + 10, cx + 2, innerY + 13, RED);
+        zones.clear();
+        retour = null;
+        if (page < 0 || page >= data.sections().size()) {
+            page = -1;
+            drawAccueil(g, mouseX, mouseY);
+        } else {
+            drawSection(g, mouseX, mouseY, data.sections().get(page));
+        }
+    }
 
+    /** En-tête : « Citizen » à gauche, nom de la page à droite, filet en dessous. */
+    private void entete(GuiGraphics g, String gauche, String droite) {
+        g.drawString(font, Component.literal(gauche).withStyle(ChatFormatting.BOLD), innerX, innerY + 2, ENCRE_900, false);
+        if (!droite.isEmpty()) {
+            String d = fit(droite, innerR - innerX - font.width(gauche) - 30, false);
+            g.drawString(font, d, innerR - font.width(d), innerY + 2, ENCRE_600, false);
+        }
+        g.fill(innerX, innerY + 14, innerR, innerY + 15, PARCHEMIN_400);
+    }
+
+    private void pied(GuiGraphics g, String texte) {
+        g.fill(innerX, bodyBottom + 2, innerR, bodyBottom + 3, PARCHEMIN_400);
+        String t = fit(texte, innerR - innerX, false);
+        g.drawString(font, Component.literal(t).withStyle(ChatFormatting.ITALIC),
+                px + pw / 2 - font.width(t) / 2, bodyBottom + 6, ENCRE_600, false);
+    }
+
+    private void drawAccueil(GuiGraphics g, int mouseX, int mouseY) {
+        entete(g, "Citizen", data.titre());
         if (data.sections().isEmpty()) {
             int ny = py + ph / 2 - 5;
             for (FormattedCharSequence line : font.split(
                     Component.literal("Aucun module Citizen n'est disponible pour toi."), innerR - innerX)) {
-                g.drawString(font, line, cx - font.width(line) / 2, ny, INK_LIGHT, false);
+                g.drawString(font, line, px + pw / 2 - font.width(line) / 2, ny, ENCRE_600, false);
                 ny += 10;
             }
-            drawFooter(g);
+            pied(g, "Échap pour refermer le parchemin");
             return;
         }
 
-        drawSections(g, mouseX, mouseY);
-        g.fill(rightX - 6, listTop, rightX - 5, innerB - 12, GOLD); // séparateur
-        drawEntries(g, mouseX, mouseY);
-        drawFooter(g);
-    }
-
-    private void drawParchment(GuiGraphics g) {
-        // Rouleau haut, corps étiré, rouleau bas : les rouleaux gardent leur forme quelle que soit la taille.
-        int bodyTop = py + rollH;
-        int bodyBottom = py + ph - rollH;
-        g.blit(BG, px, py, pw, rollH, 0f, 0f, 256, ROLL, 256, 256);
-        g.blit(BG, px, bodyTop, pw, bodyBottom - bodyTop, 0f, (float) ROLL, 256, 256 - 2 * ROLL, 256, 256);
-        g.blit(BG, px, bodyBottom, pw, rollH, 0f, (float) (256 - ROLL), 256, ROLL, 256, 256);
-    }
-
-    private void drawSections(GuiGraphics g, int mouseX, int mouseY) {
-        int rows = visibleRows();
+        int tw = (innerR - innerX - (COLS - 1) * ECART) / COLS;
         int n = data.sections().size();
-        sectionScroll = Mth.clamp(sectionScroll, 0, Math.max(0, n - rows));
-        int y = listTop;
-        for (int i = sectionScroll; i < n && i < sectionScroll + rows; i++) {
-            OpenHubPayload.Section s = data.sections().get(i);
-            boolean hover = mouseX >= innerX && mouseX < innerX + leftW && mouseY >= y && mouseY < y + ROW_H;
-            if (i == selected) g.fill(innerX - 2, y, innerX + leftW, y + ROW_H, SELECTED);
-            else if (hover) g.fill(innerX - 2, y, innerX + leftW, y + ROW_H, HOVER);
+        int rows = (n + COLS - 1) / COLS;
+        contentHeight = rows * (TUILE_H + ECART);
+        clampScroll();
 
-            g.renderItem(icons.get(i), innerX, y + 2);
-            String name = fit(s.nom(), leftW - (n > rows ? 30 : 22), false);
-            g.drawString(font, name, innerX + 19, y + 6, i == selected ? RED : INK, false);
-            y += ROW_H;
+        g.enableScissor(innerX, bodyTop, innerR, bodyBottom);
+        for (int i = 0; i < n; i++) {
+            OpenHubPayload.Section s = data.sections().get(i);
+            int tx = innerX + (i % COLS) * (tw + ECART);
+            int ty = bodyTop + 4 + (i / COLS) * (TUILE_H + ECART) - (int) scroll;
+            boolean hover = mouseX >= tx && mouseX < tx + tw && mouseY >= Math.max(ty, bodyTop)
+                    && mouseY < Math.min(ty + TUILE_H, bodyBottom);
+
+            if (hover) {
+                g.fill(tx, ty, tx + tw, ty + TUILE_H, PARCHEMIN_200);
+                contour(g, tx, ty, tw, TUILE_H, OR_700);
+            }
+            int cx = tx + tw / 2;
+            g.blitSprite(CASE, cx - 9, ty + 3, 18, 18);
+            g.renderItem(icons.get(i), cx - 8, ty + 4);
+
+            List<FormattedCharSequence> nom = font.split(Component.literal(s.nom()), tw - 4);
+            int ly = ty + 24;
+            for (int k = 0; k < Math.min(2, nom.size()); k++) {
+                FormattedCharSequence l = nom.get(k);
+                g.drawString(font, l, cx - font.width(l) / 2, ly, ENCRE_900, false);
+                ly += 9;
+            }
+            if (s.admin()) g.drawString(font, "✦", tx + tw - 8, ty + 2, ROUGE_800, false);
+            if (ty + TUILE_H > bodyTop && ty < bodyBottom) zones.add(new Zone(tx, Math.max(ty, bodyTop), tw,
+                    Math.min(ty + TUILE_H, bodyBottom) - Math.max(ty, bodyTop), i, null));
         }
-        // Flèches dorées : il reste des sections au-dessus / en dessous (molette pour défiler)
-        int ax = innerX + leftW - 8;
-        if (sectionScroll > 0) g.drawString(font, "▲", ax, listTop + 1, GOLD, false);
-        if (sectionScroll + rows < n) g.drawString(font, "▼", ax, listTop + Math.min(rows, n) * ROW_H - 9, GOLD, false);
+        g.disableScissor();
+        barre(g);
+        pied(g, "Clique sur un module • ✦ = staff • Échap pour refermer");
     }
 
-    private void drawEntries(GuiGraphics g, int mouseX, int mouseY) {
-        hits.clear();
-        if (selected >= data.sections().size()) return;
-        OpenHubPayload.Section s = data.sections().get(selected);
-        int w = rightR - rightX;
-        int top = listTop;
-        int bottom = innerB - 12;
+    private void drawSection(GuiGraphics g, int mouseX, int mouseY, OpenHubPayload.Section s) {
+        // En-tête : bouton « ← Retour », icône et nom du module
+        int bw = font.width("← Retour") + 14;
+        boolean survolRetour = mouseX >= innerX && mouseX < innerX + bw && mouseY >= innerY - 1 && mouseY < innerY + 13;
+        g.blitSprite(survolRetour ? BOUTON_SURVOL : BOUTON, innerX, innerY - 1, bw, 14);
+        g.drawString(font, "← Retour", innerX + 7, innerY + 2, survolRetour ? OR_300 : TEXTE_CLAIR, true);
+        retour = new Zone(innerX, innerY - 1, bw, 14, -1, null);
 
-        g.enableScissor(rightX - 3, top, rightR, bottom);
-        int y = top - (int) scroll;
+        g.renderItem(icons.get(page), innerX + bw + 6, innerY - 3);
+        String titre = fit(s.nom() + (s.admin() ? "  [Staff]" : ""), innerR - innerX - bw - 30, true);
+        g.drawString(font, Component.literal(titre).withStyle(ChatFormatting.BOLD), innerX + bw + 26, innerY + 2, ENCRE_900, false);
+        g.fill(innerX, innerY + 14, innerR, innerY + 15, PARCHEMIN_400);
 
-        // En-tête de section
-        int staffW = s.admin() ? font.width("[Staff]") + 6 : 0;
-        List<FormattedCharSequence> headLines = font.split(
-                Component.literal(s.nom()).withStyle(ChatFormatting.BOLD), w - staffW);
-        for (int i = 0; i < headLines.size(); i++) {
-            g.drawString(font, headLines.get(i), rightX, y, RED, false);
-            if (i == 0 && s.admin()) g.drawString(font, "[Staff]", rightR - staffW + 6, y, GOLD, false);
-            y += 10;
-        }
-        y += 2;
+        int w = innerR - innerX - 6;
+        g.enableScissor(innerX, bodyTop, innerR, bodyBottom);
+        int y = bodyTop + 2 - (int) scroll;
+
         if (!s.description().isEmpty()) {
             for (FormattedCharSequence line : font.split(Component.literal(s.description()), w)) {
-                g.drawString(font, line, rightX, y, INK_LIGHT, false);
+                g.drawString(font, line, innerX, y, ENCRE_600, false);
                 y += 10;
             }
+            y += 4;
         }
-        y += 4;
-
         if (s.entrees().isEmpty()) {
             for (FormattedCharSequence line : font.split(Component.literal(
                     "Ce module n'a pas de commande : il se découvre en jeu.").withStyle(ChatFormatting.ITALIC), w)) {
-                g.drawString(font, line, rightX, y, INK_LIGHT, false);
+                g.drawString(font, line, innerX, y, ENCRE_600, false);
                 y += 10;
             }
-            y += 2;
         }
 
         for (OpenHubPayload.Entry e : s.entrees()) {
-            // Étiquettes à droite du nom ([Admin], ✎) : on réserve leur place sur la première ligne.
-            int tagsW = (e.admin() ? font.width("[Admin]") + 4 : 0) + (e.suggerer() ? font.width("✎") + 4 : 0);
-            List<FormattedCharSequence> nameLines = font.split(
-                    Component.literal("❖ " + e.nom()).withStyle(ChatFormatting.BOLD), Math.max(20, w - tagsW - 2));
+            String tags = (e.admin() ? " [Admin]" : "") + (e.suggerer() ? " ✎" : "");
+            List<FormattedCharSequence> nom = font.split(Component.literal(e.nom() + tags).withStyle(ChatFormatting.BOLD), w - 12);
             List<FormattedCharSequence> desc = e.description().isEmpty()
-                    ? List.of() : font.split(Component.literal(e.description()), w - 10);
-            int nameH = nameLines.size() * 10;
-            int h = nameH + 12 + desc.size() * 10 + 2;
-            boolean visible = y + h > top && y < bottom;
-            boolean hover = visible && mouseX >= rightX - 3 && mouseX < rightR && mouseY >= Math.max(y, top)
-                    && mouseY < Math.min(y + h, bottom);
+                    ? List.of() : font.split(Component.literal(e.description()), w - 12);
+            int h = 6 + nom.size() * 10 + desc.size() * 10 + 4;
+            boolean visible = y + h > bodyTop && y < bodyBottom;
+            boolean hover = visible && mouseX >= innerX && mouseX < innerX + w && mouseY >= Math.max(y, bodyTop)
+                    && mouseY < Math.min(y + h, bodyBottom);
 
-            if (hover) g.fill(rightX - 3, y - 2, rightR, y + h - 2, HOVER);
-
-            int ny = y;
-            for (FormattedCharSequence line : nameLines) {
-                g.drawString(font, line, rightX, ny, hover ? RED : INK, false);
+            // Carte : fond parchemin foncé au survol, liseré or
+            g.fill(innerX, y, innerX + w, y + h, hover ? PARCHEMIN_200 : 0x00000000);
+            contour(g, innerX, y, w, h, hover ? OR_700 : PARCHEMIN_400);
+            int ny = y + 5;
+            for (FormattedCharSequence l : nom) {
+                g.drawString(font, l, innerX + 6, ny, hover ? ROUGE_800 : ENCRE_900, false);
                 ny += 10;
             }
-            int tagX = rightX + font.width(nameLines.get(0)) + 4;
-            if (e.admin()) {
-                g.drawString(font, "[Admin]", tagX, y, RED, false);
-                tagX += font.width("[Admin]") + 4;
+            for (FormattedCharSequence l : desc) {
+                g.drawString(font, l, innerX + 6, ny, ENCRE_600, false);
+                ny += 10;
             }
-            if (e.suggerer()) {
-                g.drawString(font, "✎", tagX, y, GOLD, false);
-            }
-            g.drawString(font, fit("/" + e.commande().trim(), w - 10, false), rightX + 10, y + nameH + 1, GOLD, false);
-            int dy = y + nameH + 12;
-            for (FormattedCharSequence line : desc) {
-                g.drawString(font, line, rightX + 10, dy, INK_LIGHT, false);
-                dy += 10;
-            }
-            if (visible) hits.add(new Hit(rightX - 3, Math.max(y - 2, top), rightR - rightX + 3,
-                    Math.min(y + h - 2, bottom) - Math.max(y - 2, top), e));
+            if (visible) zones.add(new Zone(innerX, Math.max(y, bodyTop), w,
+                    Math.min(y + h, bodyBottom) - Math.max(y, bodyTop), page, e));
             y += h + 4;
         }
         g.disableScissor();
-
-        contentHeight = (int) (y + scroll) - top;
-        int max = Math.max(0, contentHeight - (bottom - top));
-        if (max > 0) { // petite barre de défilement dorée
-            int barH = Math.max(12, (bottom - top) * (bottom - top) / contentHeight);
-            int barY = top + (int) ((bottom - top - barH) * (scroll / max));
-            g.fill(innerR - 2, top, innerR - 1, bottom, 0x40B08D3C);
-            g.fill(innerR - 3, barY, innerR, barY + barH, GOLD);
-        }
+        contentHeight = (int) (y + scroll) - bodyTop;
+        clampScroll();
+        barre(g);
+        pied(g, "Clique sur une action • ✎ = à compléter dans le chat • Échap = retour");
     }
 
-    private void drawFooter(GuiGraphics g) {
-        Component hint = Component.literal("Clique sur une commande • ✎ = à compléter dans le chat • Échap pour ranger")
-                .withStyle(ChatFormatting.ITALIC);
-        String txt = fit(hint.getString(), innerR - innerX, false);
-        g.drawString(font, Component.literal(txt).withStyle(ChatFormatting.ITALIC),
-                px + pw / 2 - font.width(txt) / 2, innerB - 8, INK_LIGHT, false);
+    private void contour(GuiGraphics g, int x, int y, int w, int h, int c) {
+        g.fill(x, y, x + w, y + 1, c);
+        g.fill(x, y + h - 1, x + w, y + h, c);
+        g.fill(x, y, x + 1, y + h, c);
+        g.fill(x + w - 1, y, x + w, y + h, c);
+    }
+
+    private void clampScroll() {
+        scroll = Mth.clamp(scroll, 0, Math.max(0, contentHeight - (bodyBottom - bodyTop)));
+    }
+
+    /** Barre de défilement en bois, à droite, quand le contenu dépasse. */
+    private void barre(GuiGraphics g) {
+        int visible = bodyBottom - bodyTop;
+        int max = contentHeight - visible;
+        if (max <= 0) return;
+        int barH = Math.max(12, visible * visible / contentHeight);
+        int barY = bodyTop + (int) ((visible - barH) * (scroll / max));
+        g.fill(innerR + 3, bodyTop, innerR + 5, bodyBottom, PARCHEMIN_200);
+        g.fill(innerR + 3, barY, innerR + 5, barY + barH, 0xFF6E4A2C);
     }
 
     /** Coupe un texte trop long avec « … » pour qu'il ne sorte jamais du parchemin. */
@@ -302,8 +312,7 @@ public class HubScreen extends Screen {
         String cut = text;
         while (!cut.isEmpty()) {
             cut = cut.substring(0, cut.length() - 1);
-            Component t = Component.literal(cut + "…");
-            if (bold) t = Component.literal(cut + "…").withStyle(ChatFormatting.BOLD);
+            Component t = bold ? Component.literal(cut + "…").withStyle(ChatFormatting.BOLD) : Component.literal(cut + "…");
             if (font.width(t) <= maxWidth) return cut + "…";
         }
         return "";
@@ -314,27 +323,24 @@ public class HubScreen extends Screen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0) {
-            int y = listTop;
-            int rows = visibleRows();
-            for (int i = sectionScroll; i < data.sections().size() && i < sectionScroll + rows; i++) {
-                if (mouseX >= innerX && mouseX < innerX + leftW && mouseY >= y && mouseY < y + ROW_H) {
-                    if (i != selected) {
-                        selected = i;
-                        scroll = 0;
-                        playPage();
-                    }
-                    return true;
-                }
-                y += ROW_H;
+            if (retour != null && retour.contains(mouseX, mouseY)) {
+                ouvrir(-1);
+                return true;
             }
-            for (Hit h : hits) {
-                if (h.contains(mouseX, mouseY)) {
-                    use(h.entry());
-                    return true;
-                }
+            for (Zone z : zones) {
+                if (!z.contains(mouseX, mouseY)) continue;
+                if (z.entry() == null) ouvrir(z.section());
+                else use(z.entry());
+                return true;
             }
         }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    private void ouvrir(int section) {
+        page = section;
+        scroll = 0;
+        playPage();
     }
 
     private void use(OpenHubPayload.Entry e) {
@@ -345,7 +351,7 @@ public class HubScreen extends Screen {
             if (!cmd.endsWith(" ")) cmd = cmd + " ";
             minecraft.setScreen(new ChatScreen("/" + cmd));
         } else if (e.client()) {
-            // Commande du mod installé sur ce PC (ex. /interface medieval)
+            // Commande du mod installé sur ce PC (ex. /interface)
             onClose();
             String cmd = e.commande().trim();
             boolean done = false;
@@ -362,20 +368,20 @@ public class HubScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (mouseX < innerX + leftW) { // colonne des sections
-            int max = Math.max(0, data.sections().size() - visibleRows());
-            sectionScroll = Mth.clamp(sectionScroll - (int) Math.signum(scrollY), 0, max);
-            return true;
-        }
-        int visible = (innerB - 12) - listTop;
-        int max = Math.max(0, contentHeight - visible);
-        scroll = Mth.clamp(scroll - scrollY * 14, 0, max);
+        scroll -= scrollY * 14;
+        clampScroll();
         return true;
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (minecraft != null && minecraft.options.keyInventory.matches(keyCode, scanCode)) {
+        // Échap ou Retour arrière sur une page de module : on revient à l'accueil au lieu de fermer
+        if (page >= 0 && (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_BACKSPACE)) {
+            ouvrir(-1);
+            return true;
+        }
+        if (minecraft != null && (minecraft.options.keyInventory.matches(keyCode, scanCode)
+                || CitizenMenuKey.OPEN_MENU.matches(keyCode, scanCode))) {
             onClose();
             return true;
         }
