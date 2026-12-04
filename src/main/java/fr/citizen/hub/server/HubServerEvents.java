@@ -87,7 +87,7 @@ public final class HubServerEvents {
                 .withColor(ChatFormatting.GOLD).withBold(true).withUnderlined(true)
                 .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/citizen"))
                 .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
-                        Component.literal("Clique pour ouvrir /citizen (ou touche H)").withStyle(ChatFormatting.YELLOW))));
+                        Component.literal("Clique pour ouvrir /citizen (ou touche J)").withStyle(ChatFormatting.YELLOW))));
 
         sp.sendSystemMessage(Component.literal("✦ ━━━━━━━━ Royaume de Citizen ━━━━━━━━ ✦").withStyle(ChatFormatting.GOLD));
         sp.sendSystemMessage(Component.literal(cfg.messageConnexion).withStyle(ChatFormatting.YELLOW));
