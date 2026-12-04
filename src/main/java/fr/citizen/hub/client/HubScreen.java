@@ -25,7 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Le hub Citizen (touche H ou /citizen), au style du design system « Citizen HUD » (composant MenuCitizen) :
+ * Le hub Citizen (touche J ou /citizen), au style du design system « Citizen HUD » (composant MenuCitizen) :
  * un parchemin à rouleaux. Accueil = une tuile par mod (Économie, Hibou, Guildes, Craft, Factions,
  * Compétences…) ; un clic ouvre la page du mod avec ses actions ; « ← Retour » ou Échap revient à l'accueil.
  */

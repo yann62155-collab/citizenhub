@@ -12,7 +12,7 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * Raccourci du parchemin Citizen (touche H par défaut, libre dans Minecraft et les mods Citizen, modifiable dans Options > Commandes).
+ * Raccourci du parchemin Citizen (touche J par défaut : seule lettre libre avec I dans le pack Citizen, modifiable dans Options > Commandes).
  *
  * Elle ouvre /citizen, exactement comme la commande. Elle est indépendante des raccourcis de CitizenVoice :
  * ce mod ne modifie et ne remplace aucun raccourci vocal.
@@ -22,7 +22,7 @@ public final class CitizenMenuKey {
     public static final KeyMapping OPEN_MENU = new KeyMapping(
             "key.citizenhub.open",
             InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_H,
+            GLFW.GLFW_KEY_J,
             "key.categories.citizenhub"
     );
 
