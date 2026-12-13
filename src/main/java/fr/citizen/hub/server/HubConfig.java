@@ -31,7 +31,8 @@ public final class HubConfig {
     public static final int VERSION_DEFAUTS = 6;
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
-    private static Data data = defaults();
+    /** Rempli à la fin de la classe, une fois toutes les constantes (MOTS_ADMIN…) chargées. */
+    private static Data data;
 
     /** Anciennes commandes par défaut qui n'existaient pas (mauvais noms) : retirées lors de la mise à jour. */
     private static final Set<String> COMMANDES_RETIREES = Set.of(
@@ -545,5 +546,10 @@ public final class HubConfig {
                 "Réglages de ce parchemin (fichier config/citizen/citizen_hub.json).",
                 exeAdmin("Recharger le parchemin", "citizen reload", "Relire le fichier de configuration sans redémarrer.")));
         return d;
+    }
+
+    // En dernier : defaults() utilise MOTS_ADMIN et les autres constantes déclarées plus haut.
+    static {
+        data = defaults();
     }
 }
