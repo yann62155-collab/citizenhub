@@ -253,7 +253,7 @@ public final class HubConfig {
 
         // ------------------------------------------------------------ joueurs
         l.add(new Section("Économie", "minecraft:gold_ingot", "citizeneconomy", false,
-                "Banque du royaume, entreprises, annonces et factures. La monnaie est le PO (bronze 1, argent 10, or 100, platine 1000).",
+                "Banque du royaume, entreprises, annonces et factures. La monnaie est l'écu (bronze 1, argent 10, or 100, platine 1000).",
                 exe("Menu de l'économie", "ceconomy", "Ouvre le registre de l'économie."),
                 exe("Ma banque", "ceconomy bank", "Ton compte personnel : dépôts, retraits, virements."),
                 exe("Mon entreprise", "ceconomy company", "Gérer ton entreprise, tes employés et ton compte pro."),
@@ -399,7 +399,7 @@ public final class HubConfig {
                 exeAdmin("Nouvelle vague", "eclipse vague", "Pendant une éclipse."),
                 exeAdmin("Recharger", "eclipse recharger", "Relit la configuration des éclipses.")));
         l.add(new Section("Vote", "minecraft:emerald", "citizenvote", false,
-                "Vote pour le serveur sur les sites de classement et reçois une récompense en PO.",
+                "Vote pour le serveur sur les sites de classement et reçois une récompense en écus.",
                 exe("Voter", "vote", "Liens des sites de vote."),
                 exe("Vérifier mes votes", "vote verifier", "Récupérer les récompenses de tes votes."),
                 exe("Meilleurs voteurs", "vote top", "Classement du mois."),
