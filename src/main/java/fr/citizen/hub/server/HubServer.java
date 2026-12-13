@@ -58,17 +58,19 @@ public final class HubServer {
         HubConfig.Data cfg = HubConfig.get();
         CommandSourceStack src = player.createCommandSourceStack();
         boolean isAdmin = src.hasPermission(cfg.niveauAdmin);
+        boolean citizenStaff = isAdmin || canUseRoot(src, "cadmin");
         List<HubConfig.Section> all = allSections(player.server);
 
         List<OpenHubPayload.Section> sections = new ArrayList<>();
         for (int si = 0; si < all.size(); si++) {
             HubConfig.Section s = all.get(si);
-            if (s.admin && !isAdmin) continue;
+            boolean staff = sectionStaff(s, isAdmin, citizenStaff);
+            if (s.admin && !staff) continue;
 
             List<OpenHubPayload.Entry> entries = new ArrayList<>();
             for (int ei = 0; ei < s.entrees.size(); ei++) {
                 HubConfig.Entree e = s.entrees.get(ei);
-                Use use = use(src, e, isAdmin);
+                Use use = use(src, e, staff);
                 if (use == Use.HIDDEN || (use == Use.CLIENT && !modded)) continue;
                 String cmd = e.commande;
                 if (use == Use.SUGGEST && !cmd.endsWith(" ")) cmd = cmd + " ";
@@ -81,6 +83,26 @@ public final class HubServer {
             sections.add(new OpenHubPayload.Section(s.nom, s.icone, s.description, s.admin, entries));
         }
         return sections;
+    }
+
+    /**
+     * Droits "staff" dans une section : opérateur (niveauAdmin), ou admin Citizen Admin (même hors service)
+     * dans la section Administration, pour qu'il retrouve au moins "Prendre son service".
+     * Un joueur normal n'a jamais ces droits : aucune entrée staff ne lui est envoyée.
+     */
+    static boolean sectionStaff(HubConfig.Section s, boolean isAdmin, boolean citizenStaff) {
+        if (isAdmin) return true;
+        return s.admin && "citizenadmin".equals(s.mod) && citizenStaff;
+    }
+
+    /** Le joueur peut-il utiliser la commande racine ? (ex. /cadmin, réservée aux admins Citizen) */
+    static boolean canUseRoot(CommandSourceStack src, String name) {
+        try {
+            var node = src.getServer().getCommands().getDispatcher().getRoot().getChild(name);
+            return node != null && node.canUse(src);
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     /** Vrai si le joueur a Citizen Hub sur son PC (sinon : console via Citizen Bedrock ou Java vanilla). */
@@ -211,7 +233,8 @@ public final class HubServer {
 
         CommandSourceStack src = player.createCommandSourceStack();
         boolean isAdmin = src.hasPermission(cfg.niveauAdmin);
-        Use use = (s.admin && !isAdmin) ? Use.HIDDEN : use(src, e, isAdmin);
+        boolean staff = sectionStaff(s, isAdmin, isAdmin || canUseRoot(src, "cadmin"));
+        Use use = (s.admin && !staff) ? Use.HIDDEN : use(src, e, staff);
         if (use == Use.SUGGEST || use == Use.CLIENT) return; // gérées côté client (chat pré-rempli / commande locale)
         if (use != Use.RUN) {
             player.sendSystemMessage(Component.literal("Ce feuillet du parchemin t'est interdit.")

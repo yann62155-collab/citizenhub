@@ -28,7 +28,7 @@ public final class HubConfig {
     private HubConfig() {}
 
     /** À augmenter à chaque fois que les valeurs par défaut changent. */
-    public static final int VERSION_DEFAUTS = 5;
+    public static final int VERSION_DEFAUTS = 6;
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private static Data data = defaults();
@@ -36,6 +36,13 @@ public final class HubConfig {
     /** Anciennes commandes par défaut qui n'existaient pas (mauvais noms) : retirées lors de la mise à jour. */
     private static final Set<String> COMMANDES_RETIREES = Set.of(
             "eclipse next", "eclipse start", "citizeninventaire", "citizeninventaire ");
+
+    static final List<String> MOTS_ADMIN = List.of(
+            "recharger", "reload", "test", "tester", "give", "donner", "reset", "definir", "set", "setspawn",
+            "supprimer", "delete", "remove", "forcer", "force", "console", "config", "ajouter", "add", "vider",
+            "clear", "lancer", "start", "stop", "arreter", "planifier", "sync", "flush", "op", "ban", "kick",
+            "warn", "tp", "creer", "importer", "charger", "decharger", "guerir", "blesser", "relever", "spawn",
+            "summon", "enseigner", "valider", "accorder", "tresorerie", "treasury");
 
     public static Data get() {
         return data;
@@ -143,9 +150,15 @@ public final class HubConfig {
         public List<String> modsCitizen = new ArrayList<>(List.of("hiboupostal"));
         /** Commandes (premier mot) à ne jamais ajouter automatiquement : doublons, alias… */
         public List<String> commandesMasquees = new ArrayList<>(List.of("voice", "mv", "citizenchunk", "citizenadmin", "recettes", "sort", "citizen", "danse"));
+        /**
+         * Sous-commandes découvertes automatiquement qui sont toujours réservées au staff, même si le mod
+         * n'a pas mis de permission dessus (les mots contenant "admin", "staff" ou "debug" le sont aussi).
+         */
+        public List<String> motsAdmin = new ArrayList<>(MOTS_ADMIN);
         public List<Section> sections = new ArrayList<>();
 
         void sanitize() {
+            if (motsAdmin == null) motsAdmin = new ArrayList<>(MOTS_ADMIN);
             if (titre == null) titre = "Citizen";
             if (messageConnexion == null) messageConnexion = "";
             if (modsCitizen == null) modsCitizen = new ArrayList<>();

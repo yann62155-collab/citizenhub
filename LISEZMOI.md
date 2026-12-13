@@ -5,22 +5,30 @@ NeoForge 21.1.215 · Minecraft 1.21.1 · Java 21 · mod ID `citizenhub`
 ## Compiler
 GitHub compile tout seul à chaque envoi : le .jar est dans **Releases** du dépôt.
 Sur PC : `gradlew build`.
-JAR : `build/libs/citizenhub-1.3.0.jar` → à mettre côté serveur ET joueurs (via Citizen Updater).
+JAR : `build/libs/citizenhub-1.4.0.jar` → à mettre côté serveur ET joueurs (via Citizen Updater).
 
 ## Ce que fait le mod
-- `/citizen` ouvre un parchemin : sections à gauche (Économie, Hibou postal, Recettes, Chasse…), commandes à droite.
+- `/citizen` ouvre un parchemin : registres à gauche (Économie, Hibou postal, Recettes, Chasse…), commandes en fiches à droite.
+- **Barre de recherche** en haut : il suffit de taper (sans accents si on veut, « eclipse » trouve « Éclipses »).
+  Les résultats de tous les registres s'affichent regroupés ; ↑↓ pour choisir, Entrée pour lancer,
+  Échap efface la recherche (un 2e Échap ferme). Tab / Maj+Tab : registre suivant / précédent.
+- Pastilles : nombre de commandes de chaque registre (ou de résultats pendant une recherche).
+- **Joueurs / staff séparés** : un joueur ne reçoit AUCUNE commande staff (filtrage côté serveur). Le staff voit
+  ses registres sous « ✦ Staff ✦ » et, dans un registre joueur, ses commandes sous « Réservé au staff ».
+  Un admin Citizen Admin hors service retrouve seulement « Prendre son service ».
 - Clic sur une commande = elle est lancée avec les droits du joueur (comme s'il l'avait tapée).
   Les commandes marquées ✎ sont pré-remplies dans le chat pour compléter les arguments.
 - Pendant la lecture, le joueur tient un parchemin à deux mains, visible par les autres joueurs (et par lui en F5).
   C'est purement visuel : l'inventaire n'est jamais modifié, rien ne peut être perdu.
-- Le parchemin est rangé dès que le menu se ferme (Échap, E, autre menu, déconnexion, mort, changement de dimension).
+- Le parchemin est rangé dès que le menu se ferme (Échap, autre menu, déconnexion, mort, changement de dimension).
 - Message de bienvenue à chaque connexion avec un bouton cliquable [Ouvrir le parchemin].
 - `/citizen reload` (op) : recharge la config sans redémarrer.
 - **Tous les mods Citizen** ont leur section (économie, hibou, guildes, factions, mancie, santé, métiers, mondes,
   vote, voix, boutique, affiches, interface, tickets, admin, noms/aura/Tab/starter, tailleur, inventaires, chunks,
   constructions, statues, Discord, Bedrock, logs…). Les commandes ont été relevées dans le code de chaque mod.
 - **Découverte automatique** : un mod Citizen installé dont les commandes ne sont pas dans le fichier obtient
-  quand même sa section (« ajoutées automatiquement »). Un futur mod apparaît donc tout seul dans /citizen.
+  quand même sa section. Un futur mod apparaît donc tout seul dans /citizen. Les sous-commandes au nom « staff »
+  (`motsAdmin` : recharger, admin, donner, test, reset…) y sont toujours réservées au staff, même sans permission.
 - **Danses** : section Danses, ou `/citizen danse <gigue|ronde|reverence|dragon|victoire|barde|applaudir>`
   (raccourci `/danse …`). Touche **C** : ouvre le parchemin (modifiable dans Options > Commandes). Le personnage danse, visible par tous les joueurs qui ont le mod ; la caméra passe en
   vue de dos pendant la danse. **Pour arrêter : avancer** (ou bouger, sauter, s'accroupir). `/citizen danse stop` marche aussi.
@@ -37,7 +45,8 @@ Créé au premier démarrage du serveur.
 
 - Mode `client` : commande d'un mod installé seulement sur le PC du joueur (ex. `/interface`).
 - `decouverteAuto` (true/false), `modsCitizen` (mods à inclure en plus de ceux en `citizen…`),
-  `commandesMasquees` (commandes à ne pas ajouter automatiquement).
+  `commandesMasquees` (commandes à ne pas ajouter automatiquement), `motsAdmin` (sous-commandes découvertes
+  toujours réservées au staff).
 - **Mise à jour** : quand Citizen Hub ajoute des nouveautés, elles sont ajoutées à ton fichier existant
   (copie de l'ancien dans `citizen_hub.json.bak`). Tes propres sections et modifications sont gardées.
   Une commande « executer » qui demande des arguments est automatiquement proposée « à compléter » (✎).

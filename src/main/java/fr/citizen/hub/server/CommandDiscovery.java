@@ -96,7 +96,7 @@ public final class CommandDiscovery {
             if (mod == null) continue;
 
             HubConfig.Section section = byMod.computeIfAbsent(mod, CommandDiscovery::newSection);
-            addEntries(section, root, joueurSansDroit);
+            addEntries(section, root, joueurSansDroit, cfg);
         }
         List<HubConfig.Section> out = new ArrayList<>();
         for (HubConfig.Section s : byMod.values()) {
@@ -121,13 +121,14 @@ public final class CommandDiscovery {
         s.nom = Character.toUpperCase(nom.charAt(0)) + nom.substring(1);
         s.icone = icon(modId);
         s.mod = ""; // affichée seulement si le joueur a au moins une commande utilisable
-        s.description = "Commandes de " + display + " (ajoutées automatiquement).";
+        s.description = "Commandes de " + display + ".";
         return s;
     }
 
-    private static void addEntries(HubConfig.Section section, CommandNode<CommandSourceStack> root, CommandSourceStack noPerm) {
+    private static void addEntries(HubConfig.Section section, CommandNode<CommandSourceStack> root, CommandSourceStack noPerm,
+                                   HubConfig.Data cfg) {
         String rootName = root.getName();
-        boolean rootAdmin = !canUse(root, noPerm);
+        boolean rootAdmin = !canUse(root, noPerm) || staffWord(rootName, cfg);
         boolean hasLiteral = false;
         if (root.getCommand() != null) {
             section.entrees.add(entry(pretty(rootName), rootName, true, rootAdmin));
@@ -136,7 +137,9 @@ public final class CommandDiscovery {
             if (section.entrees.size() >= MAX_ENTREES) break;
             if (!(child instanceof LiteralCommandNode<?>)) continue;
             hasLiteral = true;
-            boolean admin = rootAdmin || !canUse(child, noPerm);
+            // Une sous-commande sans permission vanilla mais au nom "staff" (recharger, admin, donner…)
+            // reste réservée au staff : beaucoup de mods vérifient les droits à l'intérieur de la commande.
+            boolean admin = rootAdmin || !canUse(child, noPerm) || staffWord(child.getName(), cfg);
             boolean exec = child.getCommand() != null && child.getRedirect() == null;
             String cmd = rootName + " " + child.getName();
             section.entrees.add(entry(pretty(rootName) + " : " + child.getName(), cmd, exec, admin));
@@ -154,6 +157,14 @@ public final class CommandDiscovery {
         e.admin = admin;
         e.description = exec ? "" : "À compléter dans le chat.";
         return e;
+    }
+
+    /** Vrai si le mot (nom de commande) désigne une action de staff : "admin", "recharger", "give"… */
+    static boolean staffWord(String name, HubConfig.Data cfg) {
+        String n = name == null ? "" : name.toLowerCase(Locale.ROOT);
+        if (n.contains("admin") || n.contains("staff") || n.contains("debug")) return true;
+        for (String m : cfg.motsAdmin) if (n.equals(m.trim().toLowerCase(Locale.ROOT))) return true;
+        return false;
     }
 
     private static boolean canUse(CommandNode<CommandSourceStack> node, CommandSourceStack src) {
