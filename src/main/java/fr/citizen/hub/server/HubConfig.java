@@ -28,7 +28,7 @@ public final class HubConfig {
     private HubConfig() {}
 
     /** À augmenter à chaque fois que les valeurs par défaut changent. */
-    public static final int VERSION_DEFAUTS = 6;
+    public static final int VERSION_DEFAUTS = 7;
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private static Data data = defaults();
@@ -155,9 +155,17 @@ public final class HubConfig {
          * n'a pas mis de permission dessus (les mots contenant "admin", "staff" ou "debug" le sont aussi).
          */
         public List<String> motsAdmin = new ArrayList<>(MOTS_ADMIN);
+        /** Adresse donnée par /site (lien cliquable dans le chat). */
+        public String siteAdresse = "https://citizenrp.fr";
+        /** Texte affiché par /site au-dessus du lien. */
+        public String siteMessage = "Lore, tutos des mods, recettes, whitelist et launcher : tout est sur le site du royaume.";
         public List<Section> sections = new ArrayList<>();
 
         void sanitize() {
+            if (siteAdresse == null || siteAdresse.isBlank()) siteAdresse = "https://citizenrp.fr";
+            siteAdresse = siteAdresse.trim();
+            if (!siteAdresse.startsWith("http://") && !siteAdresse.startsWith("https://")) siteAdresse = "https://" + siteAdresse;
+            if (siteMessage == null) siteMessage = "";
             if (motsAdmin == null) motsAdmin = new ArrayList<>(MOTS_ADMIN);
             if (titre == null) titre = "Citizen";
             if (messageConnexion == null) messageConnexion = "";
@@ -449,6 +457,9 @@ public final class HubConfig {
                 "Un artefact agit tenu en main, en seconde main ou porté à la place du plastron. Vitae : cœurs doublés. Enec : vitesse 5 min (recharge 10 min). Suspendo : vol 1 min (recharge 3 min)."));
         l.add(new Section("Nouveautés de Minecraft", "minecraft:copper_bulb", "citizenbackport", false,
                 "Le contenu des dernières mises à jour de Minecraft, ajouté au royaume tout en restant en 1.21.1."));
+        l.add(new Section("Site du royaume", "minecraft:compass", CitizenHub.MODID, false,
+                "Le site citizenrp.fr : lore, tutos des mods, recettes, whitelist et launcher.",
+                exe("Ouvrir le site", "site", "Reçois dans le chat le lien cliquable vers le site du royaume.")));
         l.add(new Section("Danses", "minecraft:jukebox", CitizenHub.MODID, false,
                 "Fais danser ton personnage, visible par tous les joueurs autour de toi. Pour t'arrêter, il te suffit d'avancer (ou de bouger).",
                 exe("Gigue de taverne", "citizen danse gigue", "Les pieds qui frappent le plancher, poings sur les hanches."),

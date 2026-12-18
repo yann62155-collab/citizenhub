@@ -2,6 +2,7 @@ package fr.citizen.hub.server;
 
 import fr.citizen.hub.network.ReadingStatePayload;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -53,9 +54,33 @@ public final class HubServerEvents {
                             ctx.getSource().sendFailure(Component.literal("Erreur dans citizen_hub.json : " + err));
                             return 0;
                         })));
+        event.getDispatcher().register(Commands.literal("site")
+                .executes(ctx -> {
+                    envoyerSite(ctx.getSource());
+                    return 1;
+                }));
         // Raccourci : /danse gigue, /danse stop…
         event.getDispatcher().register(DanceServer.command("danse"));
         CommandDiscovery.invalidate();
+    }
+
+    /** Lien cliquable vers le site. L'adresse reste écrite en clair pour les joueurs console (lien non cliquable). */
+    private static void envoyerSite(CommandSourceStack source) {
+        HubConfig.Data cfg = HubConfig.get();
+        String url = cfg.siteAdresse;
+        String affiche = url.replaceFirst("^https?://", "").replaceFirst("/$", "");
+
+        Component lien = Component.literal(affiche).withStyle(style -> style
+                .withColor(ChatFormatting.GOLD).withBold(true).withUnderlined(true)
+                .withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, url))
+                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
+                        Component.literal("Clique pour ouvrir le site").withStyle(ChatFormatting.YELLOW))));
+
+        source.sendSystemMessage(Component.literal("✦ ━━━━━━━━ Site du royaume ━━━━━━━━ ✦").withStyle(ChatFormatting.GOLD));
+        if (!cfg.siteMessage.isBlank()) {
+            source.sendSystemMessage(Component.literal(cfg.siteMessage).withStyle(ChatFormatting.YELLOW));
+        }
+        source.sendSystemMessage(Component.literal("➜ ").withStyle(ChatFormatting.DARK_RED).append(lien));
     }
 
     @SubscribeEvent

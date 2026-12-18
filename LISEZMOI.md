@@ -5,7 +5,7 @@ NeoForge 21.1.215 · Minecraft 1.21.1 · Java 21 · mod ID `citizenhub`
 ## Compiler
 GitHub compile tout seul à chaque envoi : le .jar est dans **Releases** du dépôt.
 Sur PC : `gradlew build`.
-JAR : `build/libs/citizenhub-1.4.0.jar` → à mettre côté serveur ET joueurs (via Citizen Updater).
+JAR : `build/libs/citizenhub-1.5.0.jar` → à mettre côté serveur ET joueurs (via Citizen Updater).
 
 ## Ce que fait le mod
 - `/citizen` ouvre un parchemin : registres à gauche (Économie, Hibou postal, Recettes, Chasse…), commandes en fiches à droite.
@@ -22,6 +22,8 @@ JAR : `build/libs/citizenhub-1.4.0.jar` → à mettre côté serveur ET joueurs 
   C'est purement visuel : l'inventaire n'est jamais modifié, rien ne peut être perdu.
 - Le parchemin est rangé dès que le menu se ferme (Échap, autre menu, déconnexion, mort, changement de dimension).
 - Message de bienvenue à chaque connexion avec un bouton cliquable [Ouvrir le parchemin].
+- `/site` : lien cliquable vers le site du royaume (citizenrp.fr), aussi dans la section « Site du royaume » du parchemin.
+  Les joueurs console voient l'adresse écrite en clair.
 - `/citizen reload` (op) : recharge la config sans redémarrer.
 - **Tous les mods Citizen** ont leur section (économie, hibou, guildes, factions, mancie, santé, métiers, mondes,
   vote, voix, boutique, affiches, interface, tickets, admin, noms/aura/Tab/starter, tailleur, inventaires, chunks,
@@ -39,6 +41,7 @@ JAR : `build/libs/citizenhub-1.4.0.jar` → à mettre côté serveur ET joueurs 
 ## Configuration : `config/citizen/citizen_hub.json`
 Créé au premier démarrage du serveur.
 - `titre`, `niveauAdmin` (2 = op), `messageConnexionActif`, `messageConnexion`
+- `siteAdresse` (lien donné par `/site`, par défaut `https://citizenrp.fr`), `siteMessage` (texte au-dessus du lien)
 - `sections[]` : `nom`, `icone` (ex. `minecraft:feather`), `mod` (mod ID : la section s'affiche si le mod est installé),
   `description`, `admin`, `entrees[]`
 - `entrees[]` : `nom`, `commande` (sans `/`), `mode` (`executer` ou `suggerer`), `admin`, `description`
